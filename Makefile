@@ -6,7 +6,7 @@ OBJCOPY = objcopy
 CFLAGS  = -m32 -ffreestanding -fno-pic -fno-pie -fno-stack-protector \
           -fno-asynchronous-unwind-tables -fno-builtin -Wall -Wextra -O2
 
-OBJS    = kernel_entry.o graphics.o mouse.o desktop.o kernel.o
+OBJS = kernel_entry.o graphics.o mouse.o keyboard.o desktop.o kernel.o
 
 all: os.img
 

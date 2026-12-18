@@ -1,5 +1,6 @@
 /* mouse.c */
 #include "mouse.h"
+#include "keyboard.h"
 #include "graphics.h"
 
 static inline uint8_t inb(uint16_t p) {
@@ -51,7 +52,11 @@ int mouse_poll(void) {
         uint8_t st = inb(0x64);
         if (!(st & 1)) break;              /* данных нет */
         uint8_t d = inb(0x60);
-        if (!(st & 0x20)) continue;        /* клавиатура — пропустить */
+
+        if (!(st & 0x20)) {
+            keyboard_feed_scancode(d);
+            continue;
+        }                               /* клавиатура — пропустить */
 
         if (idx == 0 && !(d & 0x08))
             continue;

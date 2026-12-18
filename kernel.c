@@ -1,4 +1,5 @@
 #include "graphics.h"
+#include "keyboard.h"
 #include "mouse.h"
 #include "desktop.h"
 
@@ -56,6 +57,7 @@ static window_t win_about = {
 
 void kernel_main(void) {
     gfx_init();
+    keyboard_init();
     mouse_init();
     desktop_init();
 
@@ -67,6 +69,26 @@ void kernel_main(void) {
 
     while (desktop.running) {
         int had_input = 0;
+
+        char key = keyboard_poll();
+
+        if (key)
+            had_input = 1;
+
+        // debug keyboard
+        /*
+        if (key) {
+            if (key == '\n')
+                gfx_text(10, 10, "ENTER PRESSED", C_WHITE, C_BLUE);
+            else if (key == '\b')
+                gfx_text(10, 10, "BACKSPACE", C_WHITE, C_BLUE);
+            else
+                gfx_putchar(10, 10, key, C_WHITE, C_BLUE);
+
+            gfx_blit_rect(0, 0, gfx.width, gfx.height);
+        }
+        */
+
         while (mouse_poll()) had_input = 1;
 
         /* Обрабатываем и рендерим только если что-то произошло */
