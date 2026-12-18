@@ -63,6 +63,8 @@ void kernel_main(void) {
     desktop_add(&win_counter);
     desktop.focused = &win_counter;
 
+    desktop_render();
+
     while (desktop.running) {
         int had_input = 0;
         while (mouse_poll()) had_input = 1;

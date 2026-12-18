@@ -3,10 +3,19 @@
 #include <stdint.h>
 
 typedef struct {
-    uint32_t *fb;       /* back buffer (RAM) */
-    uint32_t *front;    /* VGA framebuffer */
-    uint32_t width, height, pitch, bpp;
-    int clip_x, clip_y, clip_w, clip_h;   /* активный clip-регион */
+    uint32_t *fb;
+    uint8_t *front;
+
+    uint32_t width, height;
+    uint32_t pitch;       // stride backbuffer в пикселях
+    uint32_t front_pitch; // stride framebuffer в байтах
+    uint32_t bpp;
+
+    uint8_t red_mask, red_pos;
+    uint8_t green_mask, green_pos;
+    uint8_t blue_mask, blue_pos;
+
+    int clip_x, clip_y, clip_w, clip_h;
 } gfx_t;
 
 extern gfx_t gfx;

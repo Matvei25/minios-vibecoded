@@ -39,16 +39,41 @@ start:
     jne vbe_error
 
     ; ---- сохранить параметры фреймбуфера ----
-    mov eax, [VBE_MODE + 0x28]        ; PhysBasePtr
+    ; ---- сохранить параметры фреймбуфера ----
+    mov eax, [VBE_MODE + 0x28]
     mov [FB_INFO + 0], eax
-    movzx eax, word [VBE_MODE + 0x12] ; XResolution
+
+    movzx eax, word [VBE_MODE + 0x12]
     mov [FB_INFO + 4], eax
-    movzx eax, word [VBE_MODE + 0x14] ; YResolution
+
+    movzx eax, word [VBE_MODE + 0x14]
     mov [FB_INFO + 8], eax
-    movzx eax, word [VBE_MODE + 0x10] ; BytesPerScanLine
+
+    movzx eax, word [VBE_MODE + 0x10]
     mov [FB_INFO + 12], eax
-    movzx eax, byte [VBE_MODE + 0x19] ; BitsPerPixel
+
+    movzx eax, byte [VBE_MODE + 0x19]
     mov [FB_INFO + 16], eax
+
+    ; ---- RGB masks ----
+    mov al, [VBE_MODE + 0x1F]
+    mov [FB_INFO + 20], al
+
+    mov al, [VBE_MODE + 0x20]
+    mov [FB_INFO + 21], al
+
+    mov al, [VBE_MODE + 0x21]
+    mov [FB_INFO + 22], al
+
+    mov al, [VBE_MODE + 0x23]
+    mov [FB_INFO + 23], al
+
+    mov al, [VBE_MODE + 0x25]
+    mov [FB_INFO + 24], al
+
+    mov al, [VBE_MODE + 0x24]
+    mov [FB_INFO + 25], al
+
     jmp vbe_ok
 
 vbe_error:

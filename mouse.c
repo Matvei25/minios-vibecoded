@@ -1,5 +1,6 @@
 /* mouse.c */
 #include "mouse.h"
+#include "graphics.h"
 
 static inline uint8_t inb(uint16_t p) {
     uint8_t r;
@@ -37,8 +38,8 @@ void mouse_init(void) {
     ms_write(0xF6); ms_read();               /* defaults */
     ms_write(0xF4); ms_read();               /* enable reporting */
 
-    mouse.x = 512;
-    mouse.y = 384;
+    mouse.x = gfx.width / 2;
+    mouse.y = gfx.height / 2;
 }
 
 static uint8_t packet[3];
@@ -51,6 +52,9 @@ int mouse_poll(void) {
         if (!(st & 1)) break;              /* данных нет */
         uint8_t d = inb(0x60);
         if (!(st & 0x20)) continue;        /* клавиатура — пропустить */
+
+        if (idx == 0 && !(d & 0x08))
+            continue;
 
         packet[idx++] = d;
         if (idx < 3) continue;
@@ -65,8 +69,12 @@ int mouse_poll(void) {
         mouse.y += mouse.dy;
         if (mouse.x < 0) mouse.x = 0;
         if (mouse.y < 0) mouse.y = 0;
-        if (mouse.x >= 1024) mouse.x = 1023;
-        if (mouse.y >= 768)  mouse.y = 767;
+
+        if (mouse.x >= (int)gfx.width)
+            mouse.x = gfx.width - 1;
+
+        if (mouse.y >= (int)gfx.height)
+            mouse.y = gfx.height - 1;
 
         int nl = flags & 1;
         if (nl && !mouse.left) mouse.left_clicked  = 1;
