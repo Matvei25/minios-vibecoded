@@ -4,6 +4,16 @@
 
 #define MAX_WINDOWS 16
 
+enum {
+    APP_TERMINAL,
+    APP_NOTEPAD,
+    APP_CALCULATOR,
+    APP_FILE_MANAGER,
+    APP_COUNTER,
+    APP_ABOUT,
+    APP_HALT
+};
+
 typedef struct window window_t;
 typedef void (*click_fn)(window_t *w, int lx, int ly, int button);
 typedef void (*draw_fn)(window_t *w);
@@ -27,6 +37,7 @@ typedef struct {
     uint32_t wallpaper_top, wallpaper_bot;
     uint32_t taskbar_bg, taskbar_fg;
     int running;
+    int menu_open;
 } desktop_t;
 
 extern desktop_t desktop;
@@ -37,5 +48,6 @@ void desktop_remove(window_t *w);
 void desktop_step(void);
 void desktop_render(void);
 void desktop_dirty(int x, int y, int w, int h);   /* ← новое */
+void app_launch(int id);
 
 #endif

@@ -2,7 +2,55 @@
 #include "graphics.h"
 #include "mouse.h"
 
+#define MENU_W 180
+#define MENU_ROW 24
+#define MENU_H (7 * MENU_ROW + 8)
+
 desktop_t desktop;
+
+static int menu_x(void) {
+    return 4;
+}
+
+static int menu_y(void) {
+    return gfx.height - desktop.taskbar_h - MENU_H;
+}
+
+static void draw_trash(void) {
+    int x = 24;
+    int y = 24;
+
+    gfx_fillrect(x + 5, y + 5, 22, 3, C_WHITE);
+    gfx_fillrect(x + 10, y + 1, 12, 3, C_WHITE);
+    gfx_rect(x + 7, y + 8, 18, 22, C_WHITE);
+    gfx_text(x - 3, y + 36, "Trash", C_WHITE, desktop.wallpaper_bot);
+}
+
+static void draw_start_menu(void) {
+    if (!desktop.menu_open) return;
+
+    int x = menu_x();
+    int y = menu_y();
+
+    gfx_fillrect(x, y, MENU_W, MENU_H, RGB(35, 38, 52));
+    gfx_rect(x, y, MENU_W, MENU_H, C_WHITE);
+
+    static const char *items[] = {
+        "Terminal",
+        "Notepad",
+        "Calculator",
+        "File Manager",
+        "Counter",
+        "About",
+        "Halt"
+    };
+
+    for (int i = 0; i < 7; i++) {
+        int ry = y + 4 + i * MENU_ROW;
+        gfx_text(x + 12, ry + 7, items[i], C_WHITE,
+                 RGB(35, 38, 52));
+    }
+}
 
 /* ---------- dirty-регионы ---------- */
 #define MAX_DIRTY 32
@@ -30,6 +78,7 @@ void desktop_init(void) {
     desktop.taskbar_bg = RGB(30, 30, 40);
     desktop.taskbar_fg = RGB(230, 230, 240);
     desktop.running = 1;
+    desktop.menu_open = 0;
     dirty_clear();
     dirty_full = 1;                  /* первый кадр — полностью */
 }
@@ -143,60 +192,108 @@ static void draw_cursor(int x, int y) {
 
 static void draw_scene(void) {
     draw_wallpaper();
+
+    draw_trash();
+
     for (int i = 0; i < desktop.count; i++)
         draw_window(desktop.windows[i]);
+
     draw_taskbar();
+    draw_start_menu();
+
     draw_cursor(mouse.x, mouse.y);
 }
 
 /* ---------- ввод + dirty-трекинг ---------- */
 
+
 void desktop_step(void) {
     static int prev_mx = -1, prev_my = -1;
     static int prev_left = 0;
 
-    int clicked  = mouse.left_clicked;
+    int clicked = mouse.left_clicked;
     int released = mouse.left_released;
-    mouse.left_clicked  = 0;
+    mouse.left_clicked = 0;
     mouse.left_released = 0;
 
     if (clicked) {
-        for (int i = desktop.count - 1; i >= 0; i--) {
-            window_t *w = desktop.windows[i];
-            if (!in_win(w, mouse.x, mouse.y)) continue;
+        int handled = 0;
+        int ty = gfx.height - desktop.taskbar_h;
 
-            window_t *old_top = desktop.focused;
-            if (raise(w) && old_top && old_top != w) {
-                desktop_dirty(old_top->x, old_top->y, old_top->w, old_top->h);
-                desktop_dirty(w->x, w->y, w->w, w->h);
-            }
-            desktop.focused = w;
+        // Кнопка Start
+        if (mouse.x >= 4 && mouse.x < 68 &&
+            mouse.y >= ty + 4 && mouse.y < ty + 28) {
+            desktop.menu_open = !desktop.menu_open;
+            desktop_dirty(0, menu_y(), MENU_W, MENU_H);
+            desktop_dirty(0, ty, gfx.width, desktop.taskbar_h);
+            handled = 1;
+        }
 
-            /* крестик */
-            int bx = w->x + w->w - 20;
-            int by = w->y + 3;
-            if (mouse.x >= bx && mouse.x < bx + 16 &&
-                mouse.y >= by && mouse.y < by + 16) {
-                desktop_remove(w);
+        // Пункты меню
+        else if (desktop.menu_open &&
+                 mouse.x >= menu_x() &&
+                 mouse.x < menu_x() + MENU_W &&
+                 mouse.y >= menu_y() &&
+                 mouse.y < menu_y() + MENU_H) {
+            int item = (mouse.y - menu_y() - 4) / MENU_ROW;
+
+            desktop.menu_open = 0;
+            desktop_dirty(0, menu_y(), MENU_W, MENU_H);
+            desktop_dirty(0, ty, gfx.width, desktop.taskbar_h);
+
+            app_launch(item);
+            handled = 1;
+        }
+
+        // Клик вне меню закрывает его
+        else if (desktop.menu_open) {
+            desktop.menu_open = 0;
+            desktop_dirty(0, menu_y(), MENU_W, MENU_H);
+            desktop_dirty(0, ty, gfx.width, desktop.taskbar_h);
+            handled = 1;
+        }
+
+        // Старый обработчик окон
+        if (!handled) {
+            for (int i = desktop.count - 1; i >= 0; i--) {
+                window_t *w = desktop.windows[i];
+                if (!in_win(w, mouse.x, mouse.y)) continue;
+
+                window_t *old_top = desktop.focused;
+                if (raise(w) && old_top && old_top != w) {
+                    desktop_dirty(old_top->x, old_top->y,
+                                  old_top->w, old_top->h);
+                    desktop_dirty(w->x, w->y, w->w, w->h);
+                }
+                desktop.focused = w;
+
+                // Крестик
+                int bx = w->x + w->w - 20;
+                int by = w->y + 3;
+                if (mouse.x >= bx && mouse.x < bx + 16 &&
+                    mouse.y >= by && mouse.y < by + 16) {
+                    desktop_remove(w);
+                    break;
+                }
+
+                // Перетаскивание окна
+                if (mouse.y >= w->y && mouse.y < w->y + 22) {
+                    w->dragging = 1;
+                    w->drag_off_x = mouse.x - w->x;
+                    w->drag_off_y = mouse.y - w->y;
+                    desktop.active_drag = w;
+                    break;
+                }
+
+                // Клик внутри окна
+                if (w->on_click) {
+                    w->on_click(w, mouse.x - w->x,
+                                mouse.y - w->y, 1);
+                    desktop_dirty(w->x + 1, w->y + 22,
+                                  w->w - 2, w->h - 23);
+                }
                 break;
             }
-
-            /* заголовок → драг */
-            if (mouse.y >= w->y && mouse.y < w->y + 22) {
-                w->dragging = 1;
-                w->drag_off_x = mouse.x - w->x;
-                w->drag_off_y = mouse.y - w->y;
-                desktop.active_drag = w;
-                break;
-            }
-
-            /* клик в контент */
-            if (w->on_click) {
-                w->on_click(w, mouse.x - w->x, mouse.y - w->y, 1);
-                /* консервативно: перерисовать контент целиком */
-                desktop_dirty(w->x + 1, w->y + 22, w->w - 2, w->h - 23);
-            }
-            break;
         }
     }
 
@@ -209,24 +306,29 @@ void desktop_step(void) {
         window_t *w = desktop.active_drag;
         int nx = mouse.x - w->drag_off_x;
         int ny = mouse.y - w->drag_off_y;
+
         if (nx < 0) nx = 0;
         if (ny < 0) ny = 0;
-        if (nx + w->w > (int)gfx.width)  nx = gfx.width  - w->w;
+        if (nx + w->w > (int)gfx.width)
+            nx = gfx.width - w->w;
         if (ny + w->h > (int)gfx.height - desktop.taskbar_h)
             ny = gfx.height - desktop.taskbar_h - w->h;
+
         if (nx != w->x || ny != w->y) {
-            desktop_dirty(w->x, w->y, w->w, w->h);   /* старое место */
-            w->x = nx; w->y = ny;
-            desktop_dirty(w->x, w->y, w->w, w->h);   /* новое место */
+            desktop_dirty(w->x, w->y, w->w, w->h);
+            w->x = nx;
+            w->y = ny;
+            desktop_dirty(w->x, w->y, w->w, w->h);
         }
     }
 
-    /* курсор */
+    // Курсор
     if (mouse.x != prev_mx || mouse.y != prev_my) {
         if (prev_mx >= 0 && prev_my >= 0)
             desktop_dirty(prev_mx - 1, prev_my - 1, 12, 18);
         desktop_dirty(mouse.x - 1, mouse.y - 1, 12, 18);
     }
+
     if (mouse.left != prev_left)
         desktop_dirty(mouse.x - 1, mouse.y - 1, 12, 18);
 

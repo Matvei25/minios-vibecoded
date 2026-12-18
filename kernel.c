@@ -55,15 +55,62 @@ static window_t win_about = {
     .on_draw = about_draw,
 };
 
+static void placeholder_draw(window_t *w) {
+    gfx_text(w->x + 12, w->y + 40,
+             "Coming soon!", w->fg, w->bg);
+}
+
+#define APP_WINDOW(name, caption, px, py) \
+    static window_t name = { \
+        .x = px, .y = py, .w = 300, .h = 200, \
+        .title = caption, \
+        .bg = RGB(240, 240, 240), \
+        .fg = C_BLACK, \
+        .border = RGB(50, 50, 70), \
+        .titlebar = RGB(70, 120, 200), \
+        .title_fg = C_WHITE, \
+        .on_draw = placeholder_draw \
+    }
+
+APP_WINDOW(win_terminal, "Terminal", 100, 80);
+APP_WINDOW(win_notepad, "Notepad", 130, 100);
+APP_WINDOW(win_calculator, "Calculator", 160, 120);
+APP_WINDOW(win_file_manager, "File Manager", 190, 140);
+
+void app_launch(int id) {
+    window_t *w = 0;
+
+    switch (id) {
+        case APP_TERMINAL:     w = &win_terminal; break;
+        case APP_NOTEPAD:      w = &win_notepad; break;
+        case APP_CALCULATOR:   w = &win_calculator; break;
+        case APP_FILE_MANAGER: w = &win_file_manager; break;
+        case APP_COUNTER:      w = &win_counter; break;
+        case APP_ABOUT:        w = &win_about; break;
+        case APP_HALT:
+            desktop.running = 0;
+            return;
+    }
+
+    if (!w) return;
+
+    // Если окно уже открыто, перемещаем его наверх.
+    for (int i = 0; i < desktop.count; i++) {
+        if (desktop.windows[i] == w) {
+            desktop_remove(w);
+            break;
+        }
+    }
+
+    desktop_add(w);
+    desktop_dirty(w->x, w->y, w->w, w->h);
+}
+
 void kernel_main(void) {
     gfx_init();
     keyboard_init();
     mouse_init();
     desktop_init();
-
-    desktop_add(&win_about);
-    desktop_add(&win_counter);
-    desktop.focused = &win_counter;
 
     desktop_render();
 
@@ -97,4 +144,8 @@ void kernel_main(void) {
             desktop_render();
         }
     }
+
+    for (;;) {
+    __asm__ volatile ("cli; hlt");
+}
 }
