@@ -1,0 +1,76 @@
+#include "graphics.h"
+#include "mouse.h"
+#include "desktop.h"
+
+static int counter = 0;
+
+static void counter_draw(window_t *w) {
+    char buf[16];
+    int n = counter, i = 0;
+    if (n == 0) buf[i++] = '0';
+    else {
+        char tmp[16]; int j = 0;
+        while (n > 0) { tmp[j++] = '0' + n % 10; n /= 10; }
+        while (j--) buf[i++] = tmp[j];
+    }
+    buf[i] = 0;
+
+    gfx_text(w->x + 12, w->y + 40, "Counter:", w->fg, w->bg);
+    gfx_text(w->x + 12, w->y + 60, buf, w->fg, w->bg);
+
+    gfx_fillrect(w->x + 12, w->y + 90, 100, 28, RGB(60, 120, 200));
+    gfx_rect(w->x + 12, w->y + 90, 100, 28, RGB(30, 60, 130));
+    gfx_text(w->x + 24, w->y + 100, "Increment", C_WHITE, RGB(60, 120, 200));
+}
+
+static void counter_click(window_t *w, int lx, int ly, int btn) {
+    if (lx >= 12 && lx < 112 && ly >= 90 && ly < 118)
+        counter++;
+}
+
+static window_t win_counter = {
+    .x = 100, .y = 80, .w = 240, .h = 180,
+    .title = "Counter",
+    .bg = RGB(240, 240, 240), .fg = C_BLACK,
+    .border = RGB(50, 50, 70),
+    .titlebar = RGB(70, 120, 200), .title_fg = C_WHITE,
+    .on_draw = counter_draw,
+    .on_click = counter_click,
+};
+
+static void about_draw(window_t *w) {
+    gfx_text(w->x + 12, w->y + 36, "MiniOS Desktop", w->fg, w->bg);
+    gfx_text(w->x + 12, w->y + 56, "C + x86 asm", w->fg, w->bg);
+    gfx_text(w->x + 12, w->y + 80, "Drag title bars.", w->fg, w->bg);
+    gfx_text(w->x + 12, w->y + 96, "Click x to close.", w->fg, w->bg);
+}
+
+static window_t win_about = {
+    .x = 420, .y = 220, .w = 260, .h = 140,
+    .title = "About",
+    .bg = RGB(240, 240, 240), .fg = C_BLACK,
+    .border = RGB(50, 50, 70),
+    .titlebar = RGB(120, 180, 90), .title_fg = C_WHITE,
+    .on_draw = about_draw,
+};
+
+void kernel_main(void) {
+    gfx_init();
+    mouse_init();
+    desktop_init();
+
+    desktop_add(&win_about);
+    desktop_add(&win_counter);
+    desktop.focused = &win_counter;
+
+    while (desktop.running) {
+        int had_input = 0;
+        while (mouse_poll()) had_input = 1;
+
+        /* Обрабатываем и рендерим только если что-то произошло */
+        if (had_input || desktop.active_drag) {
+            desktop_step();
+            desktop_render();
+        }
+    }
+}
