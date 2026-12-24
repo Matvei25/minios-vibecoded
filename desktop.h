@@ -17,6 +17,7 @@ enum {
 typedef struct window window_t;
 typedef void (*click_fn)(window_t *w, int lx, int ly, int button);
 typedef void (*draw_fn)(window_t *w);
+typedef void (*key_fn)(window_t *w, char c);
 
 struct window {
     int x, y, w, h;
@@ -24,6 +25,7 @@ struct window {
     uint32_t bg, fg, border, titlebar, title_fg;
     click_fn on_click;
     draw_fn  on_draw;
+    key_fn   on_key;
     void *user;
     int dragging, drag_off_x, drag_off_y;
 };
@@ -46,6 +48,7 @@ void desktop_init(void);
 void desktop_add(window_t *w);
 void desktop_remove(window_t *w);
 void desktop_step(void);
+void desktop_key(char c);
 void desktop_render(void);
 void desktop_dirty(int x, int y, int w, int h);   /* ← новое */
 void app_launch(int id);

@@ -157,7 +157,7 @@ static void draw_taskbar(void) {
     gfx_fillrect(0, ty, gfx.width, 1, RGB(80, 80, 100));
     gfx_fillrect(4, ty + 4, 64, 24, RGB(60, 130, 220));
     gfx_text(12, ty + 12, "Start", C_WHITE, RGB(60, 130, 220));
-    gfx_text(gfx.width - 96, ty + 12, "MiniOS 0.2",
+    gfx_text(gfx.width - 96, ty + 12, "MiniOS 0.3",
              desktop.taskbar_fg, desktop.taskbar_bg);
 }
 
@@ -210,6 +210,12 @@ static void draw_scene(void) {
 void desktop_step(void) {
     static int prev_mx = -1, prev_my = -1;
     static int prev_left = 0;
+
+    if (prev_mx < 0) {          /* первый вызов: запомнить стартовую позицию */
+        prev_mx = mouse.x;
+        prev_my = mouse.y;
+        prev_left = mouse.left;
+    }
 
     int clicked = mouse.left_clicked;
     int released = mouse.left_released;
@@ -335,6 +341,15 @@ void desktop_step(void) {
     prev_mx = mouse.x;
     prev_my = mouse.y;
     prev_left = mouse.left;
+}
+
+/* ---------- клавиатура ---------- */
+
+void desktop_key(char c) {
+    window_t *w = desktop.focused;
+    if (!w || !w->on_key) return;
+    w->on_key(w, c);
+    desktop_dirty(w->x + 1, w->y + 22, w->w - 2, w->h - 23);
 }
 
 /* ---------- рендер ---------- */
